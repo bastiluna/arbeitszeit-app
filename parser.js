@@ -162,3 +162,22 @@ export function ausBloecken(datum, liste) {
   t.pause = luecken + abzug; t.manuell = true;
   return t;
 }
+
+/**
+ * Protokoll und Handeinträge eines Monats zusammenführen. Das Protokoll gewinnt,
+ * außer LOGA3 kennt für den Tag (noch) keine vollständige Buchung oder Abwesenheit.
+ */
+export function zusammenfuehren(alt, neu) {
+  const hand = new Map(alt.filter(t => t.manuell).map(t => [t.datum, t]));
+  const ersetzt = [], behalten = [];
+  const tage = neu.map(t => {
+    const h = hand.get(t.datum), b = t.buchungen;
+    if (!h) return t;
+    const vollstaendig = b.length > 0 && b[0].c === 'KO' && b[b.length - 1].c === 'GE';
+    const frei = (t.frei || t.feiertag) && !h.buchungen.length;
+    if (vollstaendig || t.abwesend || frei) { ersetzt.push(t.datum); return t; }
+    behalten.push(t.datum);
+    return { ...h, nurHand: !t.offen };
+  });
+  return { tage, ersetzt, behalten };
+}

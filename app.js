@@ -1,4 +1,4 @@
-import { parse, auswertung, SOLL, heute, leererMonat, leererTag, bloecke, ausBloecken } from './parser.js';
+import { parse, auswertung, SOLL, heute, leererMonat, leererTag, bloecke, ausBloecken, zusammenfuehren } from './parser.js';
 import * as pdfjs from './vendor/pdf.js';
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdf.worker.js', import.meta.url).href;
 
@@ -90,7 +90,7 @@ function zeige() {
     if (t.buchungen.length && !t.offen) k.append(el('p', '', `Büro ${std(t.buero)}${t.dienstgang ? ` (davon Dienstgang ${std(t.dienstgang)})` : ''} · Homeoffice ${std(t.ho)}`));
     for (const b of t.buchungen) k.append(el('p', 'grau', `${uhr(b.t)}  ${CODES[b.c]}${b.c[0] === 'D' ? '' : b.ho ? ' · Homeoffice' : ' · Büro'}${b.korr ? ' · korrigiert' : ''}`));
     for (const w of t.warnungen) k.append(el('p', 'achtung', w));
-    if (t.manuell) k.append(el('p', 'grau', 'Von Hand eingetragen'));
+    if (t.manuell) k.append(el('p', 'grau', t.nurHand ? 'Von Hand eingetragen, in LOGA3 noch nicht vollständig gebucht' : 'Von Hand eingetragen'));
     const x = el('button', 'klein-knopf', istLeer(t) ? 'Eintragen' : 'Bearbeiten');
     x.onclick = () => bearbeiten(t.datum);
     k.append(x); d.append(k);
@@ -106,10 +106,10 @@ function zeige() {
   }));
 }
 
-function meldung(text, fehler) {
+function meldung(text, fehler, dauer = fehler ? 7000 : 3500) {
   const m = $('meldung');
   m.textContent = text; m.className = fehler ? 'an fehler' : 'an';
-  clearTimeout(meldung.t); meldung.t = setTimeout(() => { m.className = ''; }, fehler ? 7000 : 3500);
+  clearTimeout(meldung.t); meldung.t = setTimeout(() => { m.className = ''; }, dauer);
 }
 
 async function lesen(datei) {
@@ -128,7 +128,7 @@ async function lesen(datei) {
 }
 
 $('datei').addEventListener('change', async e => {
-  const dateien = [...e.target.files], ok = [], fehler = [];
+  const dateien = [...e.target.files], ok = [], fehler = [], ersetzt = [], behalten = [];
   e.target.value = '';
   if (!dateien.length) return;
   document.body.classList.add('laedt');
@@ -137,17 +137,21 @@ $('datei').addEventListener('change', async e => {
       const p = await lesen(f);
       // Ein älteres Protokoll überschreibt kein neueres.
       if (daten[p.monat] && daten[p.monat].stand > p.stand) throw new Error(`Für ${name(p.monat)} ist schon ein neueres Protokoll gespeichert.`);
-      // Von Hand eingetragene Tage bleiben nur, wo das Protokoll noch nichts weiß.
-      const hand = new Map((daten[p.monat]?.tage || []).filter(t => t.manuell).map(t => [t.datum, t]));
-      daten[p.monat] = { stand: p.stand, tage: p.tage.map(t => t.offen && hand.get(t.datum) || t) };
+      const z = zusammenfuehren(daten[p.monat]?.tage || [], p.tage);
+      daten[p.monat] = { stand: p.stand, tage: z.tage };
+      ersetzt.push(...z.ersetzt); behalten.push(...z.behalten);
       speichern(); ok.push(p.monat);
     } catch (x) { fehler.push(x.name === 'InvalidPDFException' ? 'Die Datei ist kein lesbares PDF.' : x.message); }
   }
   document.body.classList.remove('laedt');
   if (ok.length) { aktuell = ok.slice().sort().pop(); navigator.storage?.persist?.(); }
   zeige();
-  if (fehler.length) meldung(fehler.join(' '), true);
-  else meldung(ok.length === 1 ? `${name(ok[0])} übernommen` : `${ok.length} Monate übernommen`);
+  const kurz = l => l.sort().map(d => `${d.slice(8)}.${d.slice(5, 7)}.`).join(', ');
+  const text = [...fehler];
+  if (ok.length) text.push(ok.length === 1 ? `${name(ok[0])} übernommen.` : `${ok.length} Monate übernommen.`);
+  if (ersetzt.length) text.push(`Durch LOGA3 ersetzt: ${kurz(ersetzt)}`);
+  if (behalten.length) text.push(`Deine Einträge behalten: ${kurz(behalten)}`);
+  meldung(text.join('\n'), !!fehler.length, ersetzt.length + behalten.length ? 10000 : undefined);
 });
 
 // ---- Eintragen ----
