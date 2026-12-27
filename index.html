@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Die App darf nur ihre eigenen Dateien laden und nichts an andere Server senden. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Arbeitszeit">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1117">
+<title>Arbeitszeit</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <button id="zurueck" aria-label="Vorheriger Monat">‹</button>
+  <h1 id="titel">Arbeitszeit</h1>
+  <button id="vor" aria-label="Nächster Monat">›</button>
+</header>
+<main>
+  <section id="leer" class="karte" hidden>
+    <h2>So geht’s</h2>
+    <p>Trag deine Tage von Hand ein oder lade das Zeitprotokoll aus LOGA3:</p>
+    <ol>
+      <li>In der LOGA3-App das Zeitprotokoll erzeugen</li>
+      <li>Teilen und „In Dateien sichern“ wählen</li>
+      <li>Hier unten auf „Zeitprotokoll laden“ tippen</li>
+    </ol>
+    <p class="grau">Alles bleibt auf diesem iPhone. Es wird nichts hochgeladen.</p>
+  </section>
+  <div id="inhalt" hidden>
+    <section class="karte">
+      <div class="oben">
+        <svg id="ring" viewBox="0 0 42 42" aria-hidden="true">
+          <circle class="spur" cx="21" cy="21" r="15.915"/>
+          <circle id="bogen" cx="21" cy="21" r="15.915" transform="rotate(-90 21 21)"/>
+          <path class="ziel" d="M21 34.2v5.4"/>
+          <text id="ringzahl" x="21" y="21.6"></text><text class="klein" x="21" y="26">Büro</text>
+        </svg>
+        <dl>
+          <dt><i class="b"></i>Büro</dt><dd><b id="b-pct"></b><span id="b-std"></span></dd>
+          <dt><i class="h"></i>Homeoffice</dt><dd><b id="h-pct"></b><span id="h-std"></span></dd>
+        </dl>
+      </div>
+      <p id="hinweis" class="hinweis" role="status"></p>
+      <p id="stand" class="grau"></p>
+    </section>
+    <section class="karte"><h2>Tage</h2><div id="tage"></div></section>
+    <section class="karte" id="verlauf-karte"><h2>Büroanteil nach Monat</h2><div id="verlauf"></div></section>
+  </div>
+  <div class="aktionen">
+    <button id="sichern">Sicherung teilen</button>
+    <label class="knopf">Sicherung laden<input id="laden" type="file" accept=".json,application/json"></label>
+    <button id="loeschen">Monat löschen</button>
+  </div>
+</main>
+<footer><div class="fuss"><button id="eintragen" class="haupt">Tag eintragen</button><label class="knopf haupt zweit"><span>Zeitprotokoll laden</span><input id="datei" type="file" accept="application/pdf,.pdf" multiple></label></div></footer>
+<dialog id="dialog" aria-labelledby="d-titel">
+  <h2 id="d-titel">Tag eintragen</h2>
+  <label class="feld">Datum<input id="datum" type="date"></label>
+  <label class="feld">Art<select id="art"><option value="arbeit">Arbeit</option><option>Urlaub</option><option>Krank</option><option>Sonstige Abwesenheit</option><option value="frei">Frei</option></select></label>
+  <div id="zeiten">
+    <div id="bloecke"></div>
+    <button id="mehr" type="button">+ Zeitraum</button>
+    <p class="grau">Lücken zählen als Pause. Fehlende Pflichtpause wird abgezogen. Dienstgang als Büro eintragen.</p>
+  </div>
+  <p id="fehler" class="achtung" role="alert"></p>
+  <div class="aktionen"><button id="weg" type="button">Eintrag löschen</button><button id="abbrechen" type="button">Abbrechen</button><button id="uebernehmen" class="haupt" type="button">Speichern</button></div>
+</dialog>
+<div id="meldung" role="alert"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
